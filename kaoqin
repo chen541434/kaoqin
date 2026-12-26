@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手机考勤统计</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f2ea; color:#2f2a24; line-height:1.6; }
+  .wrap { max-width:860px; margin:0 auto; padding:16px 12px 80px; }
+  h1 { text-align:center; font-size:22px; margin:6px 0 4px; }
+  .sub { text-align:center; color:#8a7f70; font-size:12px; margin:0 0 14px; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tabs button { flex:1; padding:10px 6px; border:1px solid #d8cdb9; border-radius:10px; background:#ede6d8; color:#5b4d3a; font-size:14px; font-weight:bold; }
+  .tabs button.active { background:#8b5e2b; color:#fff; border-color:#8b5e2b; }
+  .panel { background:#fffdf8; border:1px solid #e4dccd; border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 3px 10px rgba(120,100,70,.06); }
+  .panel h2 { font-size:16px; margin:0 0 10px; padding-left:8px; border-left:4px solid #b99a5f; color:#6b4f2a; }
+  label { display:block; font-size:13px; color:#5b4d3a; margin:8px 0 4px; }
+  input, select, textarea { width:100%; padding:10px; border:1px solid #d8cdb9; border-radius:10px; font-size:15px; font-family:inherit; background:#fff; color:#2f2a24; outline:none; }
+  input:focus, select:focus, textarea:focus { border-color:#b99a5f; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .row > * { flex:1; min-width:120px; }
+  .status-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .status-btn { flex:1; min-width:76px; padding:10px 6px; border:1px solid #d8cdb9; border-radius:10px; background:#ede6d8; color:#5b4d3a; font-size:14px; font-weight:bold; }
+  .status-btn.active { background:#8b5e2b; color:#fff; border-color:#8b5e2b; }
+  .btn { width:100%; padding:12px; border:none; border-radius:10px; font-size:15px; font-weight:bold; background:#8b5e2b; color:#fff; margin-top:10px; }
+  .btn.secondary { background:#ede6d8; color:#5b4d3a; }
+  .btn.danger { background:#b23a2b; color:#fff; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
+  .stat-card { background:#faf5e9; border-radius:10px; padding:10px 6px; text-align:center; border:1px solid #e8decb; }
+  .stat-num { font-size:20px; font-weight:bold; color:#6b4f2a; }
+  .stat-label { font-size:12px; color:#8a7f70; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  th, td { border-bottom:1px solid #eee6d8; padding:7px 4px; text-align:left; }
+  th { background:#f4eee1; color:#5b4d3a; }
+  .list-item { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #eee6d8; font-size:14px; }
+  .tag { display:inline-block; padding:1px 6px; border-radius:6px; font-size:12px; background:#f0e8d8; color:#6b4f2a; margin-left:4px; }
+  .muted { color:#8a7f70; font-size:12px; }
+  .hidden { display:none; }
+  .footer { position:fixed; left:0; right:0; bottom:0; background:#efe8da; border-top:1px solid #ddd2bd; text-align:center; font-size:12px; color:#7a6d5a; padding:8px; }
+  .scroll { max-height:280px; overflow:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>手机考勤统计</h1>
+  <p class="sub">每日打卡 · 导入表格统计 · 本地保存与导出</p>
+
+  <div class="tabs">
+    <button id="tabDaily" class="active" onclick="switchTab('daily')">每日打卡</button>
+    <button id="tabImport" onclick="switchTab('import')">表格导入统计</button>
+    <button id="tabSync" onclick="switchTab('sync')">备份/同步</button>
+  </div>
+
+  <!-- 每日打卡 -->
+  <div id="pageDaily">
+    <div class="panel">
+      <h2>今天打卡</h2>
+      <div class="row">
+        <div>
+          <label>姓名</label>
+          <input id="dName" placeholder="例如：张三">
+        </div>
+        <div>
+          <label>日期</label>
+          <input id="dDate" type="date">
+        </div>
+      </div>
+
+      <label>状态</label>
+      <div class="status-row" id="statusRow">
+        <button type="button" class="status-btn active" data-status="出勤" onclick="selectStatus(this)">出勤</button>
+        <button type="button" class="status-btn" data-status="迟到" onclick="selectStatus(this)">迟到</button>
+        <button type="button" class="status-btn" data-status="早退" onclick="selectStatus(this)">早退</button>
+        <button type="button" class="status-btn" data-status="请假" onclick="selectStatus(this)">请假</button>
+        <button type="button" class="status-btn" data-status="缺勤" onclick="selectStatus(this)">缺勤</button>
+        <button type="button" class="status-btn" data-status="加班" onclick="selectStatus(this)">加班</button>
+      </div>
+
+      <label>备注（可选）</label>
+      <input id="dRemark" placeholder="例如：病假、出差、忘打卡">
+
+      <button class="btn" onclick="saveDaily()">保存打卡</button>
+    </div>
+
+    <div class="panel">
+      <h2>统计汇总</h2>
+      <div class="stats" id="dailyStats"></div>
+      <p class="muted">同一姓名同一天重复保存会覆盖旧记录。</p>
+    </div>
+
+    <div class="panel">
+      <h2>打卡记录</h2>
+      <div class="scroll" id="dailyList"></div>
+      <button class="btn secondary" onclick="exportDailyCsv()">导出打卡 CSV</button>
+      <button class="btn danger" onclick="clearDaily()">清空本地打卡</button>
+    </div>
+  </div>
+
+  <!-- 表格导入统计 -->
+  <div id="pageImport" class="hidden">
+    <div class="panel">
+      <h2>导入考勤表</h2>
+      <p class="muted">支持 .xlsx / .xls / .csv。表头建议包含：姓名、日期、状态、上班时间、下班时间、备注（缺列也能尽量识别）。</p>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+      <div class="row" style="margin-top:8px;">
+        <div>
+          <label>规定上班时间</label>
+          <input id="stdIn" value="09:00">
+        </div>
+        <div>
+          <label>规定下班时间</label>
+          <input id="stdOut" value="18:00">
+        </div>
+      </div>
+      <button class="btn" onclick="parseFile()">开始统计</button>
+    </div>
+
+    <div class="panel" id="importResultPanel" style="display:none;">
+      <h2>统计结果</h2>
+      <div class="scroll" id="importTable"></div>
+      <button class="btn secondary" onclick="exportSummaryCsv()">导出汇总 CSV</button>
+    </div>
+  </div>
+
+  <!-- 同步/备份 -->
+  <div id="pageSync" class="hidden">
+    <div class="panel">
+      <h2>数据备份 / 跨设备同步</h2>
+      <p class="muted">
+        GitHub Pages 不能直接存云端数据库。当前版本把数据存在你手机浏览器本地。<br>
+        换手机或多设备同步：导出 JSON 文件 → 微信发给另一台设备 → 在另一台导入。
+      </p>
+      <button class="btn" onclick="exportAllJson()">导出全部数据 JSON</button>
+      <input type="file" id="importJsonFile" accept=".json" style="margin-top:10px;">
+      <button class="btn secondary" onclick="importAllJson()">导入 JSON 并合并</button>
+    </div>
+    <div class="panel">
+      <h2>说明</h2>
+      <p class="muted">
+        如果以后需要多人实时共同填写，需要接免费云数据库（如 Supabase）。那需要额外配置项目地址和密钥，可下一步再做。
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="footer">数据保存在当前浏览器本地，请定期导出备份。</div>
+
+<script>
+const STORAGE_KEY = "kaoqin_daily_v1";
+let currentStatus = "出勤";
+let importSummary = [];
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function switchTab(tab){
+  ["daily","import","sync"].forEach(t=>{
+    $("page"+t[0].toUpperCase()+t.slice(1)).classList.toggle("hidden", t!==tab);
+  });
+  $("tabDaily").classList.toggle("active", tab==="daily");
+  $("tabImport").classList.toggle("active", tab==="import");
+  $("tabSync").classList.toggle("active", tab==="sync");
+}
+
+function todayStr(){
+  const d = new Date();
+  const p = n => String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+
+function getDailyData(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+  catch(e){ return []; }
+}
+function setDailyData(arr){ localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+
+function selectStatus(btn){
+  document.querySelectorAll(".status-btn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  currentStatus = btn.dataset.status;
+}
+
+function saveDaily(){
+  const name = $("dName").value.trim();
+  const date = $("dDate").value;
+  const remark = $("dRemark").value.trim();
+  if(!name){ alert("请填写姓名"); return; }
+  if(!date){ alert("请选择日期"); return; }
+
+  const arr = getDailyData();
+  const idx = arr.findIndex(r => r.name===name && r.date===date);
+  const rec = { name, date, status: currentStatus, remark };
+  if(idx >= 0) arr[idx] = rec; else arr.push(rec);
+  arr.sort((a,b)=> b.date.localeCompare(a.date));
+  setDailyData(arr);
+  renderDaily();
+  $("dRemark").value = "";
+  alert("已保存");
+}
+
+function renderDaily(){
+  const arr = getDailyData();
+  const counts = { "出勤":0,"迟到":0,"早退":0,"请假":0,"缺勤":0,"加班":0 };
+  arr.forEach(r => { if(counts[r.status] !== undefined) counts[r.status]++; });
+
+  const statsHtml = Object.keys(counts).map(k =>
+    `<div class="stat-card"><div class="stat-num">${counts[k]}</div><div class="stat-label">${k}</div></div>`
+  ).join("");
+  $("dailyStats").innerHTML = statsHtml;
+
+  if(!arr.length){
+    $("dailyList").innerHTML = `<p class="muted">还没有打卡记录。</p>`;
+    return;
+  }
+  $("dailyList").innerHTML = arr.slice(0,200).map((r,i)=>`
+    <div class="list-item">
+      <div>
+        <strong>${esc(r.name)}</strong>
+        <span class="tag">${esc(r.status)}</span>
+        <div class="muted">${esc(r.date)} ${r.remark ? "· "+esc(r.remark) : ""}</div>
+      </div>
+      <button onclick="deleteDaily(${arr.length - 1 - i})" style="border:none;background:none;color:#b23a2b;font-size:13px;">删除</button>
+    </div>
+  `).join("");
+}
+
+function deleteDaily(index){
+  const arr = getDailyData();
+  const realIndex = arr.length - 1 - index;
+  if(realIndex < 0 || realIndex >= arr.length) return;
+  if(!confirm("删除这条记录？")) return;
+  arr.splice(realIndex,1);
+  setDailyData(arr);
+  renderDaily();
+}
+
+function clearDaily(){
+  if(!confirm("确定清空所有本地打卡记录？")) return;
+  setDailyData([]);
+  renderDaily();
+}
+
+function downloadFile(filename, content, type="text/plain;charset=utf-8"){
+  const blob = new Blob([content], {type});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+
+function exportDailyCsv(){
+  const arr = getDailyData();
+  if(!arr.length){ alert("没有打卡记录"); return; }
+  let csv = "姓名,日期,状态,备注\n";
+  arr.forEach(r=>{ csv += `"${r.name}","${r.date}","${r.status}","${r.remark||""}"\n`; });
+  downloadFile("每日打卡记录.csv", "\ufeff"+csv, "text/csv;charset=utf-8");
+}
+
+/* ============ 表格导入统计 ============ */
+
+function normalizeTime(t){
+  if(t === null || t === undefined) return "";
+  if(typeof t === "number"){
+    // Excel time fraction
+    const totalMin = Math.round(t * 24 * 60);
+    const h = Math.floor(totalMin/60) % 24;
+    const m = totalMin % 60;
+    return String(h).padStart(2,"0") + ":" + String(m).padStart(2,"0");
+  }
+  let s = String(t).trim();
+  if(!s) return "";
+  const match = s.match(/(\d{1,2})[:：](\d{2})/);
+  if(match) return String(match[1]).padStart(2,"0") + ":" + match[2];
+  const m2 = s.match(/^(\d{1,2})$/);
+  if(m2) return String(m2[1]).padStart(2,"0") + ":00";
+  return s;
+}
+
+function timeToMin(t){
+  const s = normalizeTime(t);
+  const m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if(!m) return null;
+  return parseInt(m[1])*60 + parseInt(m[2]);
+}
+
+function parseFile(){
+  const file = $("fileInput").files[0];
+  if(!file){ alert("请先选择文件"); return; }
+
+  const ext = file.name.split(".").pop().toLowerCase();
+  if(ext === "csv"){
+    const reader = new FileReader();
+    reader.onload = e => parseRowsFromCsvText(e.target.result);
+    reader.readAsText(file, "utf-8");
+    return;
+  }
+
+  if(typeof XLSX === "undefined"){
+    alert("Excel 解析库没加载成功，请联网后刷新，或先把表格另存为 CSV 再上传。");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:"array"});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:""});
+      processRows(rows);
+    }catch(err){
+      alert("读取表格失败：" + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseRowsFromCsvText(text){
+  const lines = text.replace(/^\ufeff/,"").split(/\r?\n/).filter(x=>x.trim());
+  const rows = lines.map(line => {
+    // simple CSV split supporting quotes
+    const res = []; let cur = ""; let inQ = false;
+    for(let i=0;i<line.length;i++){
+      const ch = line[i];
+      if(ch === '"'){
+        if(inQ && line[i+1] === '"'){ cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if(ch === "," && !inQ){
+        res.push(cur); cur = "";
+      } else cur += ch;
+    }
+    res.push(cur);
+    return res;
+  });
+  processRows(rows);
+}
+
+function processRows(rows){
+  if(!rows || !rows.length){ alert("表格没有内容"); return; }
+
+  // 查找表头行（前5行里包含 姓名/名字/员工 等）
+  let headerIdx = -1;
+  let col = { name:-1, date:-1, status:-1, inTime:-1, outTime:-1, remark:-1 };
+
+  for(let i=0;i<Math.min(rows.length,6);i++){
+    const row = rows[i].map(c=>String(c).trim());
+    const find = keys => row.findIndex(c => keys.some(k => c.includes(k)));
+    const n = find(["姓名","名字","员工","人员"]);
+    if(n >= 0){
+      headerIdx = i;
+      col.name = n;
+      col.date = find(["日期","时间","考勤日"]);
+      col.status = find(["状态","类型","结果","考勤"]);
+      col.inTime = find(["上班","签到","上班时间","到岗"]);
+      col.outTime = find(["下班","签退","下班时间","离岗"]);
+      col.remark = find(["备注","说明","原因"]);
+      break;
+    }
+  }
+
+  // 没有表头：按位置猜
+  if(headerIdx === -1){
+    headerIdx = 0;
+    // 判断第一行是否像数据
+    const first = rows[0].map(c=>String(c).trim());
+    const looksHeader = first.some(c => /姓名|日期|状态|上班|下班|备注/.test(c));
+    col = { name:0, date:1, status:2, inTime:3, outTime:4, remark:5 };
+  }
+
+  const stdIn = timeToMin($("stdIn").value) ?? 9*60;
+  const stdOut = timeToMin($("stdOut").value) ?? 18*60;
+
+  const summary = {}; // name -> counts
+
+  for(let i=headerIdx+1; i<rows.length; i++){
+    const row = rows[i];
+    if(!row || row.every(c=>String(c).trim()==="")) continue;
+
+    const name = col.name>=0 ? String(row[col.name]||"").trim() : "";
+    if(!name) continue;
+
+    const statusRaw = col.status>=0 ? String(row[col.status]||"").trim() : "";
+    const inRaw = col.inTime>=0 ? row[col.inTime] : "";
+    const outRaw = col.outTime>=0 ? row[col.outTime] : "";
+
+    if(!summary[name]) summary[name] = { "出勤":0,"迟到":0,"早退":0,"请假":0,"缺勤":0,"加班":0 };
+
+    let st = statusRaw;
+    let counted = false;
+
+    if(st.includes("缺勤")) { summary[name]["缺勤"]++; counted = true; }
+    else if(st.includes("请假") || st.includes("休假")) { summary[name]["请假"]++; counted = true; }
+    else if(st.includes("加班")) { summary[name]["加班"]++; counted = true; }
+    else if(st.includes("迟到")) { summary[name]["迟到"]++; counted = true; }
+    else if(st.includes("早退")) { summary[name]["早退"]++; counted = true; }
+    else if(st.includes("出勤") || st.includes("正常") || st.includes("到")) { summary[name]["出勤"]++; counted = true; }
+
+    if(!counted){
+      const inMin = timeToMin(inRaw);
+      const outMin = timeToMin(outRaw);
+      if(inMin === null && outMin === null && !st){
+        // 空行不统计
+        continue;
+      }
+      let late = false, early = false;
+      if(inMin !== null && inMin > stdIn) late = true;
+      if(outMin !== null && outMin < stdOut) early = true;
+      if(late) summary[name]["迟到"]++;
+      if(early) summary[name]["早退"]++;
+      if(!late && !early) summary[name]["出勤"]++;
+    }
+  }
+
+  const names = Object.keys(summary);
+  if(!names.length){
+    alert("没有识别到有效记录。请确认表格里包含“姓名”列。");
+    return;
+  }
+
+  importSummary = names.map(n => ({ name:n, ...summary[n] }));
+  renderImportTable();
+  $("importResultPanel").style.display = "block";
+}
+
+function renderImportTable(){
+  const rows = importSummary.map(r=>`
+    <tr>
+      <td>${esc(r.name)}</td>
+      <td>${r["出勤"]}</td>
+      <td>${r["迟到"]}</td>
+      <td>${r["早退"]}</td>
+      <td>${r["请假"]}</td>
+      <td>${r["缺勤"]}</td>
+      <td>${r["加班"]}</td>
+    </tr>
+  `).join("");
+  $("importTable").innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>姓名</th><th>出勤</th><th>迟到</th><th>早退</th><th>请假</th><th>缺勤</th><th>加班</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+function exportSummaryCsv(){
+  if(!importSummary.length){ alert("还没有统计结果"); return; }
+  let csv = "姓名,出勤,迟到,早退,请假,缺勤,加班\n";
+  importSummary.forEach(r=>{
+    csv += `"${r.name}",${r["出勤"]},${r["迟到"]},${r["早退"]},${r["请假"]},${r["缺勤"]},${r["加班"]}\n`;
+  });
+  downloadFile("考勤汇总.csv", "\ufeff"+csv, "text/csv;charset=utf-8");
+}
+
+/* ============ 备份/同步 ============ */
+
+function exportAllJson(){
+  const data = { daily: getDailyData(), exportedAt: new Date().toISOString() };
+  downloadFile("考勤数据备份.json", JSON.stringify(data, null, 2), "application/json;charset=utf-8");
+}
+
+function importAllJson(){
+  const file = $("importJsonFile").files[0];
+  if(!file){ alert("请先选择 JSON 文件"); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const obj = JSON.parse(e.target.result);
+      const incoming = Array.isArray(obj.daily) ? obj.daily : [];
+      const current = getDailyData();
+      const map = new Map();
+      current.forEach(r => map.set(r.name+"|"+r.date, r));
+      incoming.forEach(r => map.set(r.name+"|"+r.date, r));
+      const merged = Array.from(map.values()).sort((a,b)=>b.date.localeCompare(a.date));
+      setDailyData(merged);
+      renderDaily();
+      alert("导入成功，当前共 " + merged.length + " 条记录");
+    }catch(err){
+      alert("导入失败：" + err.message);
+    }
+  };
+  reader.readAsText(file, "utf-8");
+}
+
+/* ============ 初始化 ============ */
+$("dDate").value = todayStr();
+renderDaily();
+</script>
+</body>
+</html>
