@@ -275,6 +275,17 @@ const Calendar = {
     // 事件
     cell.addEventListener("click", () => this.onCellClick(ds));
     cell.addEventListener("contextmenu", (e) => { e.preventDefault(); this.onCellContextMenu(ds, e); });
+    // 手机长按触发菜单
+    let _pressTimer = null;
+    cell.addEventListener("touchstart", (e) => {
+      _pressTimer = setTimeout(() => {
+        e.preventDefault();
+        this.onCellContextMenu(ds, { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY });
+      }, 500);
+    }, { passive: true });
+    cell.addEventListener("touchend", () => clearTimeout(_pressTimer));
+    cell.addEventListener("touchmove", () => clearTimeout(_pressTimer));
+    cell.addEventListener("touchcancel", () => clearTimeout(_pressTimer));
     return cell;
   },
 
@@ -293,7 +304,7 @@ const Calendar = {
     menu.innerHTML = "";
     for (const item of items) {
       if (item.sep) { const sep = document.createElement("div"); sep.className = "ctx-sep"; menu.appendChild(sep); }
-      else if (item.submenu) { const sub = document.createElement("div"); sub.className = "ctx-item ctx-submenu"; sub.textContent = item.label + " ▸"; const subList = document.createElement("div"); subList.className = "ctx-submenu-list"; for (const si of item.submenu) { const siEl = document.createElement("div"); siEl.className = "ctx-item"; siEl.textContent = si.label; siEl.addEventListener("click", () => { si.action(); menu.classList.remove("show"); }); subList.appendChild(siEl); } sub.appendChild(subList); menu.appendChild(sub); }
+      else if (item.submenu) { const sub = document.createElement("div"); sub.className = "ctx-item ctx-submenu"; sub.textContent = item.label + " ▸"; const subList = document.createElement("div"); subList.className = "ctx-submenu-list"; for (const si of item.submenu) { const siEl = document.createElement("div"); siEl.className = "ctx-item"; siEl.textContent = si.label; siEl.addEventListener("click", () => { si.action(); menu.classList.remove("show"); }); subList.appendChild(siEl); } sub.appendChild(subList); sub.addEventListener("click", (e) => { if (e.target === sub) sub.classList.toggle("open"); }); menu.appendChild(sub); }
       else { const el = document.createElement("div"); el.className = "ctx-item"; el.textContent = item.label; el.addEventListener("click", () => { item.action(); menu.classList.remove("show"); }); menu.appendChild(el); }
     }
     menu.style.left = x + "px"; menu.style.top = y + "px"; menu.classList.add("show");
@@ -576,8 +587,16 @@ const Dialogs = {
     this._updateWagePreview();
     // 定位
     popup.classList.add("show");
-    const cell = document.querySelector(`.cal-cell[data-date="${dateStr}"]`);
-    if (cell) { const rect = cell.getBoundingClientRect(); const content = document.getElementById("content").getBoundingClientRect(); let x = rect.right + 8 - content.left; if (x + 340 > content.width) x = rect.left - 348 - content.left; if (x < 0) x = 8; let y = rect.top - content.top; if (y + 360 > content.height) y = content.height - 370; popup.style.left = x + "px"; popup.style.top = y + "px"; } else { popup.style.left = "50%"; popup.style.top = "50%"; popup.style.transform = "translate(-50%, -50%)"; }
+    const isMobile = window.matchMedia("(max-width: 768px)").matches;
+    if (isMobile) {
+      // CSS 已强制 fixed 全屏，清掉内联坐标避免冲突
+      popup.style.left = "";
+      popup.style.top = "";
+      popup.style.transform = "";
+    } else {
+      const cell = document.querySelector(`.cal-cell[data-date="${dateStr}"]`);
+      if (cell) { const rect = cell.getBoundingClientRect(); const content = document.getElementById("content").getBoundingClientRect(); let x = rect.right + 8 - content.left; if (x + 340 > content.width) x = rect.left - 348 - content.left; if (x < 0) x = 8; let y = rect.top - content.top; if (y + 360 > content.height) y = content.height - 370; popup.style.left = x + "px"; popup.style.top = y + "px"; } else { popup.style.left = "50%"; popup.style.top = "50%"; popup.style.transform = "translate(-50%, -50%)"; }
+    }
     // 实时预览
     document.getElementById("entry-status").onchange = () => this._updateWagePreview();
     document.getElementById("entry-hours").oninput = () => this._updateWagePreview();
