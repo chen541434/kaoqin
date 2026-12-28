@@ -254,6 +254,158 @@ input,select,textarea { font-family:inherit; outline:none; }
 ::-webkit-scrollbar-thumb { background:var(--border-strong); border-radius:4px; }
 ::-webkit-scrollbar-thumb:hover { background:var(--text-secondary); }
 @media print { .sidebar, .topbar, .entry-popup, .ctx-menu, .toast-container { display:none !important; } .content { overflow:visible; } body { background:#fff; } }
+/* ================= 移动端适配 ================= */
+/* 全局：修复 iOS 100vh 问题 + 输入框防放大 */
+@supports (height: 100dvh) {
+  body, #app { height: 100dvh; }
+}
+
+@media (max-width: 768px) {
+
+  /* 1. 顶栏为空占位，隐藏省空间 */
+  .topbar { display: none; }
+
+  /* 2. 侧栏：固定 48px 窄条，禁用展开（hamburger 隐藏） */
+  .sidebar { width: 48px; }
+  .sidebar.expanded { width: 48px; }
+  .hamburger-btn { display: none; }
+  .sidebar .nav-item { width: 40px; height: 44px; }
+
+  /* 3. 内容区留白收紧，底部留安全区 */
+  .content {
+    padding: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+
+  /* 4. 输入框 16px 防 iOS 聚焦缩放 */
+  input, select, textarea { font-size: 16px !important; }
+
+  /* 5. 日历头部：换行排列 */
+  .calendar-header { flex-wrap: wrap; gap: 8px; }
+  .calendar-header .project-select { flex: 1 1 100%; max-width: 100%; }
+  .calendar-header .ym-nav { margin-left: 0; flex: 1 1 100%; justify-content: flex-end; }
+  .today-btn, .goto-btn { flex: 1 1 45%; text-align: center; padding: 8px 0; }
+
+  /* 6. 仪表盘：2 列 */
+  .dashboard { gap: 8px; }
+  .dash-card { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 10px 12px; }
+  .dash-card .dash-value { font-size: 16px; }
+
+  /* 7. 日历网格：紧凑，隐藏次要图标 */
+  .calendar-grid { gap: 1px; }
+  .cal-weekday { padding: 6px 0; font-size: 11px; }
+  .cal-cell { min-height: 56px; padding: 2px 4px; }
+  .cal-day { font-size: 13px; }
+  .cal-lunar { display: none; }
+  .cal-note-icon { display: none; }
+  .cal-lock-icon { font-size: 10px; top: 2px; left: 2px; }
+  .cal-bolt { font-size: 11px; bottom: 2px; left: 4px; }
+  .cal-wage { font-size: 10px; bottom: 2px; right: 4px; }
+  .cal-status-dot { width: 6px; height: 6px; top: 4px; right: 4px; }
+
+  /* 8. 录入浮窗：全屏表单（配合 JS 定位判断） */
+  #entry-popup {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw;
+    height: 100dvh !important;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+    padding: 16px;
+    overflow-y: auto;
+    transform: none !important;
+    z-index: 600;
+  }
+  /* 浮窗内三列 → 单列 */
+  .entry-row-3 { flex-direction: column; gap: 6px; }
+  .entry-row-3 > div { width: 100%; }
+  .entry-row label { width: 56px; }
+  .entry-actions { position: sticky; bottom: 0; background: var(--card-bg); padding-top: 8px; }
+  .entry-actions button { flex: 1; padding: 12px 0; }
+
+  /* 9. 右键菜单：全宽底部面板 + 子菜单改为点击展开 */
+  .ctx-menu {
+    left: 0 !important; right: 0 !important;
+    top: auto !important; bottom: 0 !important;
+    width: 100%;
+    max-height: 70dvh;
+    overflow-y: auto;
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  }
+  .ctx-item { padding: 14px 20px; font-size: 15px; }
+  .ctx-submenu-list {
+    position: static;
+    box-shadow: none;
+    border: none;
+    border-left: 2px solid var(--border);
+    margin-left: 20px;
+    padding: 0;
+    display: none;
+  }
+  .ctx-submenu.open .ctx-submenu-list { display: block; }
+  .ctx-submenu:hover .ctx-submenu-list { display: none; } /* 覆盖桌面 hover 规则 */
+  .ctx-submenu.open:hover .ctx-submenu-list { display: block; }
+
+  /* 10. 统计页 */
+  .stats-filters { gap: 8px; }
+  .stats-filters label { display: none; }
+  .stats-filters select { flex: 1 1 45%; }
+  .stats-filters .import-btn { margin-left: 0; flex: 1 1 100%; }
+  .stats-cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat-card { padding: 12px; }
+  .stat-card .stat-value { font-size: 18px; }
+  .stats-detail-header { flex-wrap: wrap; gap: 8px; }
+  .stats-detail-header select { flex: 1 1 40%; }
+  .stats-table { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .stats-table table { min-width: 640px; }
+
+  /* 11. 项目管理：双栏 → 上下堆叠 */
+  .proj-layout { flex-direction: column; height: auto; gap: 12px; }
+  .proj-list-panel { width: 100%; max-height: 40dvh; }
+  .proj-config-panel { padding: 16px; }
+  .proj-config-header { flex-direction: column; align-items: stretch; gap: 8px; }
+  .proj-config-header > div { display: flex; gap: 8px; }
+  .proj-config-header button { flex: 1; }
+  .proj-config-section .form-row { flex-direction: column; gap: 8px; }
+  .proj-config-section .form-row > div { width: 100%; }
+  .proj-config-section h3 { flex-wrap: wrap; }
+
+  /* 12. 设置页 */
+  .settings-card { padding: 14px 16px; }
+  .settings-card .sc-desc { display: none; }
+  .settings-page-title { font-size: 18px; }
+
+  /* 13. 外观页 */
+  .appearance-item { flex-wrap: wrap; gap: 10px; }
+  .appearance-item .ai-control { width: 100%; }
+
+  /* 14. 回收站 / 备份 */
+  .recycle-item { flex-direction: column; align-items: stretch; gap: 8px; }
+  .recycle-item > div:last-child { display: flex; gap: 8px; }
+  .recycle-item button { flex: 1; }
+  .backup-actions button { flex: 1 1 45%; }
+  #backup-content .backup-section > div[style*="display:flex"] { flex-wrap: wrap; }
+  #backup-content input, #backup-content select { flex: 1 1 100%; }
+
+  /* 15. 对话框 */
+  .dialog { width: 94vw; max-width: 94vw; }
+  .dialog.wide { width: 94vw; }
+  .dialog-body { padding: 16px; }
+  .dialog-footer button { flex: 1; padding: 12px 0; }
+
+  /* 16. 表单通用 */
+  .form-row { flex-direction: column; gap: 8px; }
+
+  /* 17. Toast：底部居中全宽 */
+  .toast-container { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); align-items: stretch; }
+  .toast { min-width: 0; width: 100%; }
+
+  /* 18. PIN 页 */
+  .pin-box { width: 88vw; padding: 28px 24px; }
+}
 </style>
 </head>
 <body>
